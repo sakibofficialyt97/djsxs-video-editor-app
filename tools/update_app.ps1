@@ -16,23 +16,20 @@ try {
     $verFile = Join-Path $Dir "VERSION.txt"
     $local = ""
     if (Test-Path $verFile) { $local = (Get-Content $verFile -TotalCount 1).Trim() }
-    # raw.githubusercontent.com caches "main" for ~5 min -> ask the API for the newest commit
-    # and read/download exactly that commit (falls back to "main" if the API is unreachable).
-    $ref = "main"
-    try { $ref = (Invoke-RestMethod -TimeoutSec 20 -Headers @{ "User-Agent" = "beatsync-updater" } `
-            "https://api.github.com/repos/$Repo/commits/main").sha } catch { }
-    if (-not $ref) { $ref = "main" }
-    $remoteTxt = (Invoke-WebRequest -UseBasicParsing -TimeoutSec 20 `
-        "https://raw.githubusercontent.com/$Repo/$ref/VERSION.txt").Content
-    $remote = ($remoteTxt -split "`n")[0].Trim()
-    if ((-not $Force) -and $local -eq $remote) { Say "app is up to date (version $remote)"; exit 0 }
-
+    # The app zip is small (~100 KB), so download it every time and read VERSION.txt inside it.
+    # (raw.githubusercontent.com caches files for ~5 min and would report an old version.)
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ("beatsync_app_" + [guid]::NewGuid().ToString("N"))
     New-Item -ItemType Directory -Path $tmp | Out-Null
     $zip = Join-Path $tmp "app.zip"
-    Invoke-WebRequest -UseBasicParsing -TimeoutSec 300 "https://github.com/$Repo/archive/$ref.zip" -OutFile $zip
+    Invoke-WebRequest -UseBasicParsing -TimeoutSec 120 "https://github.com/$Repo/archive/refs/heads/main.zip" -OutFile $zip
     Expand-Archive -Path $zip -DestinationPath (Join-Path $tmp "x") -Force
     $src = (Get-ChildItem (Join-Path $tmp "x") -Directory | Select-Object -First 1).FullName
+    $remoteTxt = [IO.File]::ReadAllText((Join-Path $src "VERSION.txt"))
+    $remote = ($remoteTxt -split "`n")[0].Trim()
+    if ((-not $Force) -and $local -eq $remote) {
+        Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+        Say "app is up to date (version $remote)"; exit 0
+    }
 
     New-Item -ItemType Directory -Force -Path $Dir | Out-Null
     $n = 0
