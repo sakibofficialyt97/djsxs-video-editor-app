@@ -26,9 +26,11 @@ try {
     $src = (Get-ChildItem (Join-Path $tmp "x") -Directory | Select-Object -First 1).FullName
     $remoteTxt = [IO.File]::ReadAllText((Join-Path $src "VERSION.txt"))
     $remote = ($remoteTxt -split "`n")[0].Trim()
-    if ((-not $Force) -and $local -eq $remote) {
+    # GitHub's download servers can serve a copy a few minutes old: only ever move FORWARD
+    # (versions are yyyy.MM.dd-HHmmss, so ordinal string order = time order).
+    if ((-not $Force) -and $local -and [string]::CompareOrdinal($remote, $local) -le 0) {
         Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
-        Say "app is up to date (version $remote)"; exit 0
+        Say "app is up to date (version $local)"; exit 0
     }
 
     New-Item -ItemType Directory -Force -Path $Dir | Out-Null
