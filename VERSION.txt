@@ -1,2 +1,2 @@
 2026.12.11-2143
-changed: settings.json, CLAUDE.md, README.md, SEO_PLAYBOOK.md, install.ps1, requirements.txt, setup_windows.ps1, blocked_ranges.json, clip_history.json, exclude.txt, hook.txt, user_config.json, editor.py, history_tool.py, preqc.py, seo_research.py, session_start.ps1, update_app.ps1
+changed: README.md, SEO_PLAYBOOK.md

@@ -6,7 +6,7 @@ You give it a song and a folder of footage. It makes a 4K music video:
 - no footage is ever used twice across your videos;
 - researched YouTube SEO metadata for every song.
 
-It runs with **Claude Code** on Windows 10/11. You don't need Git or a GitHub account.
+It runs with **Claude Code** on Windows 10/11. An NVIDIA GPU makes rendering much faster, but it is not required. You don't need Git or a GitHub account.
 
 ## Install (once)
 
