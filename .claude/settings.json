@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/session_start.ps1",
+            "timeout": 180
+          }
+        ]
+      }
+    ]
+  }
+}

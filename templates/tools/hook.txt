@@ -1,0 +1,2 @@
+# HOOK pool: footage files for the eye-catching opening seconds (--hook-secs).
+# One case-insensitive part of the file name per line. Empty = the whole pool is used.

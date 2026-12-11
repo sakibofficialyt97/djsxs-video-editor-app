@@ -1,0 +1,4 @@
+# Python packages for tools/editor.py (tested: Python 3.12.10, librosa 1.0.1, numpy 2.5.5)
+# Also needs ffmpeg + ffprobe (full build) on PATH — see setup_windows.ps1
+librosa>=0.10
+numpy>=1.24

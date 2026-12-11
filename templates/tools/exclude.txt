@@ -1,0 +1,2 @@
+# Footage files permanently BANNED from every edit: one case-insensitive part of the file name per line.
+# Lines starting with # are comments.
