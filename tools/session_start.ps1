@@ -19,6 +19,7 @@ $name = ""
 $cfg = Join-Path $Dir "user_config.json"
 if (Test-Path $cfg) { $name = (Get-Content $cfg -Raw | ConvertFrom-Json).channel_name }
 if ((Test-Path $cfg) -and -not $name) { Write-Host "CHANNEL NAME NOT SET: ask the user for the channel name and save it in user_config.json." }
+elseif ($name) { Write-Host "channel name: $name" }
 
 $exts = ".mp4", ".mp3", ".wav", ".m4a", ".flac", ".aac", ".ogg", ".mkv", ".mov", ".webm"
 $footage = @(Get-ChildItem (Join-Path $Dir "channel_downloads") -File | Where-Object { $exts -contains $_.Extension.ToLower() })
