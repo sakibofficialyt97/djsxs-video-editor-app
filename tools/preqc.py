@@ -33,10 +33,11 @@ FONT = "C\\:/Windows/Fonts/arialbd.ttf"
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 def grab(path, t0, dur):
+    # GPU only (user rule): NVDEC decode + scale_cuda; the CPU only gets tiny 384x216 frames
     vf = (f"crop=floor(iw*0.88/2)*2:floor(ih*0.88/2)*2:floor(iw*0.06/2)*2:0,"
-          f"fps={FPS},scale={W}:{H}:flags=area")
-    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-ss", f"{t0:.3f}", "-t", f"{dur:.3f}",
-           "-i", path, "-an", "-vf", vf, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
+          f"fps={FPS},scale_cuda={W}:{H}:interp_algo=2,hwdownload,format=nv12")
+    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-hwaccel", "cuda", "-hwaccel_output_format", "cuda",
+           "-ss", f"{t0:.3f}", "-t", f"{dur:.3f}", "-i", path, "-an", "-vf", vf, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
     raw = subprocess.run(cmd, capture_output=True).stdout
     n = len(raw) // (W * H * 3)
     return np.frombuffer(raw[: n * W * H * 3], np.uint8).reshape(n, H, W, 3)

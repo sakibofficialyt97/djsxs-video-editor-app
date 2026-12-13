@@ -313,7 +313,8 @@ def main():
         slow_rate=[0.5,0.6,0.75],                                 # slow-motion speed
         slow_calm=[0.35,0.6,0.85],                                # share of calm clips in slow motion
         slow_mid=[0.0,0.1,0.2],
-        fx=[[],["ramp"],["zoom"],["flash"],["ramp","zoom"],["ramp","flash"],["zoom","flash"],["ramp","zoom","flash"]],
+        fx=([[],["ramp"]] if USE_GPU else          # GPU render (user rule): no zoom punch / drop flash
+            [[],["ramp"],["zoom"],["flash"],["ramp","zoom"],["ramp","flash"],["zoom","flash"],["ramp","zoom","flash"]]),
         zoom_rate=[0.12,0.22,0.35],
         flash_max=[2,3,4],
         hook=[6,8,10],
@@ -651,6 +652,22 @@ def main():
     # than sharpening at 4K, which was the real render bottleneck.
     # Per-clip filter chain. Order: remove bottom text -> speed (slow-mo / ramp) -> 30fps ->
     # mild sharpen -> 4K (with zoom punch if any) -> [drop flash] -> DJ SXS. NO colour change.
+    # GPU-ONLY render (user rule 2026-12-13): NVDEC decode -> crop (hw crop) -> speed -> 30 fps ->
+    # scale_cuda 4K lanczos -> overlay_cuda channel text (PNG drawn once) -> NVENC. No sharpen / zoom / flash.
+    # overlay_cuda pads the frame to a 32-row multiple (2160 -> 2176); the final mux crops those empty
+    # bottom rows with the h264_metadata bitstream filter (no re-encode).
+    textpng=os.path.join(work,"text.png")
+    if USE_GPU:
+        subprocess.run(["ffmpeg","-y","-hide_banner","-loglevel","error","-f","lavfi","-i",
+                        f"color=c=black@0.0:s={W}x{H},format=rgba","-vf",draw,"-frames:v","1",textpng],check=True)
+    def clip_fc(s):
+        f=[] if s["hook"] else ["crop=floor(iw*0.88/2)*2:floor(ih*0.88/2)*2:floor(iw*0.06/2)*2:0"]
+        s1,T1,s2=s["spd"]
+        if T1>0:
+            a_=T1*s1; f.append(f"setpts='(if(lt(T,{a_:.4f}),T/{s1},{T1}+(T-{a_:.4f})/{s2}))/TB'")
+        elif s1!=1.0: f.append(f"setpts=PTS/{s1}")
+        f+= [f"fps={FPS}", f"scale_cuda={W}:{H}:interp_algo=4:format=yuv420p"]
+        return "[0:v]"+",".join(f)+"[v];[1:v]format=yuva420p,hwupload_cuda[t];[v][t]overlay_cuda=0:0:shortest=1[o]"
     def clip_vf(s):
         # HOOK clips (user, 2026-12-13): clean footage with no text -> used AS IS:
         # no bottom crop, no sharpen, no zoom; only real speed, 30 fps and the 4K scale.
@@ -687,6 +704,11 @@ def main():
         ln=sg["ln"]
         out=os.path.join(work,f"s_{i:03d}.mp4")
         def _enc(venc,dst):
+            if USE_GPU and venc is VENC:
+                return subprocess.run(["ffmpeg","-y","-hide_banner","-loglevel","error","-hwaccel","cuda",
+                    "-hwaccel_output_format","cuda","-ss",f"{ip}","-t",f"{sg['src']+0.15:.3f}","-i",cand["path"],
+                    "-loop","1","-i",textpng,"-filter_complex",clip_fc(sg),"-map","[o]","-an",
+                    "-frames:v",str(sg["nf"])]+venc+[str(FPS),dst],capture_output=True,text=True)
             return subprocess.run(["ffmpeg","-y","-hide_banner","-loglevel","error","-ss",f"{ip}",
                 "-t",f"{sg['src']+0.15:.3f}","-i",cand["path"],"-an","-vf",clip_vf(sg),
                 "-frames:v",str(sg["nf"])]+venc+[str(FPS),dst],
@@ -696,14 +718,10 @@ def main():
         # A shared GPU (e.g. another NVENC pipeline running) can starve NVENC sessions and
         # yield a 0-byte clip. Retry GPU briefly, then fall back to CPU (separate file to
         # dodge Windows file locks) so one busy GPU can't kill the whole render.
-        if not _ok(out) and USE_GPU:
-            for _ in range(2):
-                _time.sleep(1.0); r=_enc(VENC,out)
+        if not _ok(out) and USE_GPU:            # GPU only (user rule): retry on the GPU, never fall back to CPU
+            for _ in range(4):
+                _time.sleep(1.5); r=_enc(VENC,out)
                 if _ok(out): break
-            if not _ok(out):
-                cpuout=os.path.join(work,f"s_{i:03d}_cpu.mp4")
-                r=_enc(VENC_CPU,cpuout)
-                if _ok(cpuout): got=cpuout; gpu_fallbacks[0]+=1
         if not _ok(got): print("ERR",i,"ip=%.2f ln=%.2f dur=%.1f"%(ip,ln,cand["dur"]),os.path.basename(cand["path"])[:40],"||",(r.stderr or "").strip().replace("\n"," ")[-160:]); continue
         lst.write(f"file '{os.path.abspath(got).replace(os.sep,'/')}'\n")
         if i%15==0: print("rendered",i,"/",len(assigned))
@@ -723,8 +741,11 @@ def main():
     base=os.path.splitext(os.path.basename(a.song))[0]
     tag=re.sub(r"[^A-Za-z0-9]","",a.name) or "edit"      # "DJ SXS" -> DJSXS
     final=os.path.join(a.out, f"{base}_{tag}_{a.canvas}.mp4")
+    ch_=int(subprocess.run(["ffprobe","-v","error","-select_streams","v:0","-show_entries","stream=height",
+        "-of","csv=p=0",silent],capture_output=True,text=True).stdout.strip() or H)
+    bsf=["-bsf:v",f"h264_metadata=crop_bottom={ch_-H}"] if ch_>H else []
     subprocess.run(["ffmpeg","-y","-hide_banner","-loglevel","error","-i",silent,"-i",a.song,
-        "-map","0:v:0","-map","1:a:0","-t",f"{vlen}",
+        "-map","0:v:0","-map","1:a:0","-t",f"{vlen}"]+bsf+[
         "-af",f"afade=t=out:st={max(0,vlen-2.5):.2f}:d=2.5",
         "-c:v","copy","-c:a","aac","-b:a","256k","-shortest",final],check=True)
     _save_history()   # only a finished video burns its footage

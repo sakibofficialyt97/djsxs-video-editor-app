@@ -41,8 +41,9 @@ def dur(p):
 
 
 def frame(p, t, w, h):
-    r = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.2f}", "-i", p, "-frames:v", "1",
-                        "-vf", f"scale={w}:{h}", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True)
+    r = subprocess.run(["ffmpeg", "-v", "error", "-hwaccel", "cuda", "-hwaccel_output_format", "cuda",
+                        "-ss", f"{t:.2f}", "-i", p, "-frames:v", "1",
+                        "-vf", f"scale_cuda={w}:{h},hwdownload,format=nv12", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True)
     if len(r.stdout) == w * h * 3: return Image.frombytes("RGB", (w, h), r.stdout)
     return Image.new("RGB", (w, h), (60, 0, 0))
 
@@ -74,7 +75,7 @@ def main():
         w, h, per = 320, 180, 16
         jobs = [(n, k, os.path.join(a.pool, c["src"]), c["in"] + c["src_len"] * f)
                 for n, c in hk for k, f in enumerate((0.1, 0.5, 0.9))]
-        with ThreadPoolExecutor(12) as ex:
+        with ThreadPoolExecutor(3) as ex:
             got = {(n, k): im for n, k, im in ex.map(lambda j: (j[0], j[1], frame(j[2], j[3], w, h)), jobs)}
         for s0 in range(0, len(hk), per):
             rows = hk[s0:s0 + per]
@@ -94,7 +95,7 @@ def main():
         for i in todo:
             d = dur(idx[i])
             jobs += [(i, k, idx[i], d * (k + 0.5) / N) for k in range(N)]
-        with ThreadPoolExecutor(12) as ex:
+        with ThreadPoolExecutor(3) as ex:
             imgs = list(ex.map(lambda j: (j[0], j[1], frame(j[2], j[3], w, h)), jobs))
         got = {(i, k): im for i, k, im in imgs}
         for s in range(0, len(todo), per):
@@ -111,7 +112,7 @@ def main():
         w, h, cols = 192, 108, 8
         for i in a.ids:
             d = dur(idx[i]); ts = [t for t in [x * a.step for x in range(int(d / a.step) + 1)] if t < d - 0.5]
-            with ThreadPoolExecutor(12) as ex:
+            with ThreadPoolExecutor(3) as ex:
                 ims = list(ex.map(lambda t: frame(idx[i], t, w, h), ts))
             rows = (len(ts) + cols - 1) // cols
             sheet = Image.new("RGB", (cols * w, rows * (h + 18)), (0, 0, 0)); dr = ImageDraw.Draw(sheet)

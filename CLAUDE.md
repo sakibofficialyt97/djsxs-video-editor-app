@@ -26,13 +26,15 @@ Talk to the user in Bengali (they write Bengali/Banglish), unless the user write
    - Footage varies too: source rotation is on by default. Each video uses the ~25 source videos least used in the last 3 videos.
    - Never pass `--no-rotate`.
 6. **No colour grading ever.** Allowed effects only:
-   - bottom-12 % crop;
+   - bottom-12 % crop (dance footage only; hook clips are used as is);
    - speed (slow-mo, ramp);
-   - mild sharpen;
    - 4K scale;
-   - zoom punch;
-   - short drop flash;
    - the `<Channel>` text.
+   - (Zoom punch, drop flash and mild sharpen exist only in `--cpu` mode. The GPU render does not use them, by the user's choice.)
+8. **GPU only, never the CPU** (user rule 2026-12-13). All video work runs on the NVIDIA GPU:
+   - the render uses NVDEC decode, `scale_cuda`, `overlay_cuda` for the text, and NVENC; there is no CPU fallback;
+   - scene cuts, preqc and hook_review frames also use GPU decode;
+   - never start many CPU ffmpeg jobs; never pass `--cpu` unless the user asks.
 7. **Hook clips**: the folder `channel_downloads/hook clips` holds hot, eye-catching videos. The editor finds and uses it automatically.
    - The video opens with hook clips for **3–4 s, never more**. The opener ends on a beat and has 1–2 cuts, each ≤3 s.
    - Then the WHOLE song alternates: **2–5 s of dance footage, then ONE hot hook clip, then 2–5 s of dance again**, so viewers watch to the end for the next hook (average view duration). The gap follows the music (drop/build 2–3 s, mid 2–4 s, calm 3–5 s), and a hook lands on a drop when one is in range. The editor stops if any dance stretch is longer than 5 s.

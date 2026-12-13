@@ -1,2 +1,2 @@
-2026.12.13-152702
-changed: CLAUDE.md, editor.py
+2026.12.13-153123
+changed: CLAUDE.md, editor.py, hook_review.py, preqc.py
