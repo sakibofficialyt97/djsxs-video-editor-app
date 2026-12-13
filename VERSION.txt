@@ -1,2 +1,2 @@
-2026.12.11-214659
-changed: update_app.ps1
+2026.12.13-145019
+changed: CLAUDE.md, README.md, editor.py, preqc.py, update_app.ps1

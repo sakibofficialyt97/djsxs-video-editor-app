@@ -26,6 +26,7 @@ irm https://raw.githubusercontent.com/sakibofficialyt97/djsxs-video-editor-app/m
 ## Make a video
 
 1. Put your footage videos in `channel_downloads\`. Use 16:9 videos; 4K is best.
+   - Optional: put hot, eye-catching 16:9 videos in `channel_downloads\hook clips\`. The video then opens with 3–4 s of them, and a short burst of them comes every 10–15 s.
 2. Put a song in `audio\`.
 3. Open the folder in Claude Code and say **"start"** (or "শুরু করো").
 

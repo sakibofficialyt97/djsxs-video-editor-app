@@ -45,7 +45,7 @@ try {
         Copy-Item $_.FullName $dst -Force
         $n++
     }
-    foreach ($f in "audio", "channel_downloads", "output") { New-Item -ItemType Directory -Force -Path (Join-Path $Dir $f) | Out-Null }
+    foreach ($f in "audio", "channel_downloads", "channel_downloads\hook clips", "output") { New-Item -ItemType Directory -Force -Path (Join-Path $Dir $f) | Out-Null }
     Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
 
     if ($local) { Write-Host "APP UPDATED: version $local -> $remote ($n files)" }

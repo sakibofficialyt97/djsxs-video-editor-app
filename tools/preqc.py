@@ -138,7 +138,7 @@ def main():
         bf = os.path.join(HERE, "blocked_ranges.json")
         d = json.load(open(bf, encoding="utf-8"))
         for r in bad:
-            key = r["src"].rsplit(".", 1)[0]
+            key = os.path.basename(r["src"]).rsplit(".", 1)[0]   # hook clips sit in a sub-folder
             for p in r["problems"]:
                 d.setdefault(key, []).append([round(max(0, p["from"] - 0.3), 2), round(p["to"] + 0.3, 2)])
         json.dump(d, open(bf, "w", encoding="utf-8"), ensure_ascii=False, indent=1)

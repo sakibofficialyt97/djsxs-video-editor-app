@@ -33,10 +33,18 @@ Talk to the user in Bengali (they write Bengali/Banglish), unless the user write
    - zoom punch;
    - short drop flash;
    - the `<Channel>` text.
+7. **Hook clips**: the folder `channel_downloads/hook clips` holds hot, eye-catching videos. The editor finds and uses it automatically.
+   - The video opens with hook clips for **3–4 s, never more**. The opener ends on a beat and has 1–2 cuts, each ≤3 s.
+   - Then a burst of **1–3 hook clips** is cut in **every 10–15 s**. A burst starts on a drop if one falls in that window.
+   - Hook clips play at real speed. Rules 1–3 apply to them too: never reused (history), with lottery reuse only inside the hook folder.
+   - Least-used hook videos come first, and the same hook video is never used twice in a row.
+   - Only 16:9 hook videos are used. Others are skipped with a message (no stretching). If they get skipped, tell the user.
+   - When the hook folder has videos, it replaces the old `hook.txt` opener.
 
 ## Folders
 - `audio/`: songs (mp3/mp4/wav...)
 - `channel_downloads/`: footage (16:9 video files)
+- `channel_downloads/hook clips/`: hook videos (rule 7)
 - `output/`: finished videos and metadata
 
 ## When the user adds a new song ("নতুন ভিডিও দিয়েছি", "start", "শুরু করো", or the session-start note lists new songs)
@@ -70,7 +78,7 @@ Talk to the user in Bengali (they write Bengali/Banglish), unless the user write
      - no unrelated artists in the tags;
      - only modifiers that are true for this video.
 6. **Final check** (automatic, seconds only): ffprobe shows 3840x2160, 30 fps, frame count = round(song duration × 30), and audio present.
-7. **Report in Bengali:** file, clip count, longest clip, effects, fresh vs reused, footage left.
+7. **Report in Bengali:** file, clip count, longest clip, effects, fresh vs reused, footage left, and the hook-clip line (opener, bursts, hook footage left).
    - If the user has already uploaded a video, never re-render it or undo its history entry.
 
 Never download songs or source videos yourself; the user provides them.
