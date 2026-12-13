@@ -1,0 +1,3 @@
+{
+ "_note": "Hook clips may only come from HOT, INDOOR moments: rooms, smoky/moody interiors, dancing/posing inside. NEVER outdoor. Key = hook file name without extension. use: all | none | [[t0,t1],...]; avoid: [[t0,t1],...]. Fill with tools/hook_review.py. Unreviewed hook videos are skipped."
+}

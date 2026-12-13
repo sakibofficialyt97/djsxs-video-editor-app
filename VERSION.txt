@@ -1,2 +1,2 @@
-2026.12.13-145019
-changed: CLAUDE.md, README.md, editor.py, preqc.py, update_app.ps1
+2026.12.13-150234
+changed: CLAUDE.md, hook_ranges.json, editor.py, hook_review.py, update_app.ps1

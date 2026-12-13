@@ -40,6 +40,10 @@ Talk to the user in Bengali (they write Bengali/Banglish), unless the user write
    - Least-used hook videos come first, and the same hook video is never used twice in a row.
    - Only 16:9 hook videos are used. Others are skipped with a message (no stretching). If they get skipped, tell the user.
    - When the hook folder has videos, it replaces the old `hook.txt` opener.
+   - **Only HOT, INDOOR moments** (user rule 2026-12-13): in-room scenes, smoky or moody interiors, dancing, posing, couples inside. **Never outdoor footage** (streets, cars, pools, beach, garden, sky).
+     - `tools/hook_ranges.json` says which parts of each hook video may be used: `"use": "all" | "none" | [[t0,t1]]` plus `"avoid": [[t0,t1]]`. Never delete it.
+     - The editor SKIPS hook videos not in that file. New hook videos: run `python tools/hook_review.py overview`, look at `output/_hookreview/overview_*.jpg` (16 frames per video), and write each video's entry (outdoor frames → `avoid`; frame k sits at duration×(k+0.5)/16).
+     - After every dry run: `python tools/hook_review.py plan` and look at `output/_hookreview/plan_*.jpg` (full frames of each planned hook clip). Outdoor, blurry or not-hot clip → add its range to `avoid`, dry run again.
 
 ## Folders
 - `audio/`: songs (mp3/mp4/wav...)
@@ -93,6 +97,6 @@ Never download songs or source videos yourself; the user provides them.
   - New songs listed → start the new-song workflow above for each, one at a time.
 - **"update"**, "আপডেট দাও" or "update this repo" → run `powershell -ExecutionPolicy Bypass -File tools/update_app.ps1` and report what changed.
 - Updates replace only app files. These are the user's own and are never overwritten:
-  - `tools/clip_history.json`, `blocked_ranges.json`, `exclude.txt`, `hook.txt`;
+  - `tools/clip_history.json`, `blocked_ranges.json`, `hook_ranges.json`, `exclude.txt`, `hook.txt`;
   - `user_config.json`;
   - `audio/`, `channel_downloads/`, `output/`.

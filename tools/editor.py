@@ -141,7 +141,29 @@ def main():
             hclips.append({"path": f, "w": d[0], "h": d[1], "dur": d[2], "hook": True,
                            "edge": min(4.0, 0.08*d[2]),
                            "rel": os.path.relpath(f, a.pool).replace(os.sep, "/")})
-        if hclips: print(f"hook clips: {len(hclips)} video(s) in '{os.path.basename(hdir)}' -> 3-4 s opener + a burst every 10-15 s")
+        # hook_ranges.json (user rule 2026-12-13): only HOT, INDOOR moments, never outdoor footage.
+        # Each hook video must be reviewed first (tools/hook_review.py); unreviewed ones are skipped.
+        _hr = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hook_ranges.json")
+        try: HRANGES = json.load(open(_hr, encoding="utf-8"))
+        except Exception: HRANGES = {}
+        _keep, _unrev = [], []
+        for c in hclips:
+            r = HRANGES.get(os.path.splitext(os.path.basename(c["path"]))[0])
+            if not isinstance(r, dict): _unrev.append(c); continue
+            if r.get("use") == "none": continue
+            c["hblock"] = [list(x) for x in r.get("avoid", [])]
+            if isinstance(r.get("use"), list):          # only these seconds: block everything else
+                cur = 0.0
+                for t0, t1 in sorted(r["use"]):
+                    if t0 > cur: c["hblock"].append([cur, t0])
+                    cur = max(cur, t1)
+                if cur < c["dur"]: c["hblock"].append([cur, c["dur"]])
+            _keep.append(c)
+        if _unrev:
+            print(f"hook clips: SKIP {len(_unrev)} video(s) not reviewed yet (indoor/hot check) -> run: python tools/hook_review.py overview")
+            for c in _unrev: print(f"   unreviewed: {os.path.basename(c['path'])}")
+        hclips = _keep
+        if hclips: print(f"hook clips: {len(hclips)} video(s) in '{os.path.basename(hdir)}' (indoor/hot parts only) -> 3-4 s opener + a burst every 10-15 s")
 
     # HOOK pool: for the first --hook-secs seconds, pull clips only from sources
     # listed in hook.txt (women-forward / high-energy openers). Same matching as
@@ -426,6 +448,8 @@ def main():
             bn=os.path.basename(m["path"])
             if key.lower() in bn.lower():
                 for r0,r1 in rs: used.setdefault(bn,[]).append((float(r0),float(r1),None,-1))
+    for m in hclips:                                   # outdoor / not-hot parts of hook videos
+        for r0,r1 in m.get("hblock",[]): used.setdefault(os.path.basename(m["path"]),[]).append((float(r0),float(r1),None,-1))
     PAD=0.6; EDGE=4.0
     def free_ip(c, ln):
         """random start time in c whose [s,s+ln] touches no used range, or None"""
@@ -539,8 +563,9 @@ def main():
     print(f"clips: {len(assigned)} | longest {mx:.2f}s (max 3.00) | sources: {len(this_render)} | {len(assigned)-reused} fresh, {reused} lottery-reused")
     print(f"edit: {n_slow} slow-motion | {n_ramp} speed-ramps | {n_punch} zoom-punches | {n_flash} drop-flashes")
     def _left(ms):
-        nm={os.path.basename(m["path"]) for m in ms}
-        return sum(max(0.0,m["dur"]-2*m.get("edge",EDGE)) for m in ms)-sum((r[1]-r[0])+2*PAD for bn,rs in used.items() if bn in nm for r in rs)
+        dur={os.path.basename(m["path"]):m["dur"] for m in ms}
+        return sum(max(0.0,m["dur"]-2*m.get("edge",EDGE)) for m in ms)-sum(max(0.0,min(r[1],dur[bn])-max(r[0],0.0))+2*PAD
+                   for bn,rs in used.items() if bn in dur for r in rs)
     free_s=_left(man)
     print(f"unused footage left in pool after this video: ~{max(0,free_s)/60:.0f} min (~{int(max(0,free_s)/(SDUR*1.5))} more videos of this length)")
     if hclips:

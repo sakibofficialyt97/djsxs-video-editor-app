@@ -1,6 +1,6 @@
 # Update the installed app from the PUBLIC GitHub repo (no Git, no GitHub account needed).
 # Replaces only app files (code, rules, docs). Never touches the user's own data:
-#   tools/clip_history.json, blocked_ranges.json, exclude.txt, hook.txt, user_config.json,
+#   tools/clip_history.json, blocked_ranges.json, hook_ranges.json, exclude.txt, hook.txt, user_config.json,
 #   audio/, channel_downloads/, output/  (those are created from templates/ only when missing).
 #   powershell -ExecutionPolicy Bypass -File tools/update_app.ps1 [-Force] [-Quiet]
 param([string]$Dir = "", [switch]$Force, [switch]$Quiet)
