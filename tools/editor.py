@@ -708,7 +708,8 @@ def main():
                 return subprocess.run(["ffmpeg","-y","-hide_banner","-loglevel","error","-hwaccel","cuda",
                     "-hwaccel_output_format","cuda","-ss",f"{ip}","-t",f"{sg['src']+0.15:.3f}","-i",cand["path"],
                     "-loop","1","-i",textpng,"-filter_complex",clip_fc(sg),"-map","[o]","-an",
-                    "-frames:v",str(sg["nf"])]+venc+[str(FPS),dst],capture_output=True,text=True)
+                    "-frames:v",str(sg["nf"])]+[x for k_,x in enumerate(venc) if x!="-pix_fmt" and venc[k_-1]!="-pix_fmt"]
+                    +[str(FPS),dst],capture_output=True,text=True)   # CUDA frames are already yuv420p
             return subprocess.run(["ffmpeg","-y","-hide_banner","-loglevel","error","-ss",f"{ip}",
                 "-t",f"{sg['src']+0.15:.3f}","-i",cand["path"],"-an","-vf",clip_vf(sg),
                 "-frames:v",str(sg["nf"])]+venc+[str(FPS),dst],
