@@ -163,7 +163,32 @@ def main():
             print(f"hook clips: SKIP {len(_unrev)} video(s) not reviewed yet (indoor/hot check) -> run: python tools/hook_review.py overview")
             for c in _unrev: print(f"   unreviewed: {os.path.basename(c['path'])}")
         hclips = _keep
-        if hclips: print(f"hook clips: {len(hclips)} video(s) in '{os.path.basename(hdir)}' (indoor/hot parts only) -> 3-4 s opener + a burst every 10-15 s")
+        # SHOTS (user rule 2026-12-13): a hook clip is always ONE WHOLE SHOT of its hook video: it starts
+        # on the shot's first frame and ends inside the same shot (never crosses a scene cut, never starts
+        # mid-scene). Scene cuts are found once with ffmpeg and cached in tools/hook_scenes.json.
+        _sf = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hook_scenes.json")
+        try: HSC = json.load(open(_sf, encoding="utf-8"))
+        except Exception: HSC = {}
+        def _scenes(c):
+            # GPU only (user rule): NVDEC decode + scale_cuda; the CPU just compares tiny 256x144 frames
+            r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-threads", "1", "-hwaccel", "cuda",
+                                "-hwaccel_output_format", "cuda", "-i", c["path"], "-an", "-vf",
+                                "scale_cuda=256:144,hwdownload,format=nv12,select='gt(scene,0.30)',showinfo",
+                                "-f", "null", "-"], capture_output=True, text=True, encoding="utf-8", errors="replace")
+            return sorted({round(float(x), 3) for x in re.findall(r"pts_time:([0-9.]+)", r.stderr)})
+        todo = [c for c in hclips if abs(HSC.get(os.path.basename(c["path"]), {}).get("dur", -1) - c["dur"]) > 0.5]
+        if todo:
+            print(f"hook clips: finding scene cuts in {len(todo)} hook video(s) (once, cached) ...", flush=True)
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(2) as ex:
+                for n_, (c, cuts) in enumerate(zip(todo, ex.map(_scenes, todo)), 1):
+                    HSC[os.path.basename(c["path"])] = {"dur": c["dur"], "cuts": cuts}
+                    json.dump(HSC, open(_sf, "w", encoding="utf-8"), ensure_ascii=False)   # saved after each video
+                    if n_ % 10 == 0: print(f"   scene cuts: {n_}/{len(todo)}", flush=True)
+        for c in hclips:
+            b_ = [0.0] + HSC[os.path.basename(c["path"])]["cuts"] + [c["dur"]]
+            c["shots"] = [(x, y) for x, y in zip(b_, b_[1:]) if y - x >= 0.8]
+        if hclips: print(f"hook clips: {len(hclips)} video(s) in '{os.path.basename(hdir)}' (indoor/hot parts only) -> 3-4 s opener + a hook clip after every 2-5 s of dance")
 
     # HOOK pool: for the first --hook-secs seconds, pull clips only from sources
     # listed in hook.txt (women-forward / high-energy openers). Same matching as
@@ -376,27 +401,39 @@ def main():
                         predrop=any(abs(st+ln-d)<1.5/FPS for d in drops),
                         inner=[(bi,b-st) for bi,b in beat_set if st+0.25<b<st+ln-0.2]))
     assert all(s["nf"]<=MAXF and s["ln"]<=MAXC+1e-6 for s in SEG), "golden rule broken: a clip is longer than 3s"
-    # HOOK-CLIP slots: the opener (0..HE, 3-4 s) + a burst of 1-3 clips every 10-15 s.
-    # A burst starts on a drop if one falls in its window (the edit follows the music).
+    # HOOK-CLIP slots (user rule 2026-12-13, final): the opener (0..HE, 3-4 s) is hook clips; after it,
+    # the WHOLE song alternates: 2-5 s of dance footage, then ONE hot hook clip (<=3 s, on the beat),
+    # then 2-5 s of dance again ... so viewers keep watching for the next hook (average view duration).
+    # The dance gap follows the music: drop/high/build -> 2-3 s, mid -> 2-4 s, calm -> 3-5 s.
+    # A hook clip lands ON a drop when a drop falls in the allowed gap. Hard limits are asserted below.
     for s in SEG: s["hook"]=""
-    n_burst=0
+    n_burst=0; GAPMIN=2.0; GAPMAX=5.0
     if hclips and HE:
         for s in SEG:
             if s["st"] < HE-0.01: s["hook"]="open"
         hr=random.Random(h ^ (NR*104729+17))
-        pe=HE                                    # end of the previous hook (opener / burst)
+        L=len(SEG)-1                                   # the very last clip is dance
+        pe=HE                                          # end of the previous hook clip
         while True:
-            T=pe+hr.uniform(10,15)
-            win=[j for j in range(len(SEG)-1) if pe+10<=SEG[j]["st"]<=pe+15]      # strictly 10-15 s later
-            if not win: win=[j for j in range(len(SEG)-1) if SEG[j]["st"]>=pe+10][:1]
-            if not win or SEG[win[0]]["st"]>SDUR-3: break
-            dj=[j for j in win if SEG[j]["drop"]]
-            i=dj[0] if dj else min(win,key=lambda j:abs(SEG[j]["st"]-T))
-            kk=hr.choices([1,2,3],[0.4,0.4,0.2])[0]
-            j1=min(i+kk,len(SEG)-1)                # never the very last clip
-            for j in range(i,j1): SEG[j]["hook"]="burst"
-            n_burst+=1
-            pe=SEG[j1-1]["st"]+SEG[j1-1]["ln"]
+            cand=[j for j in range(L) if not SEG[j]["hook"] and GAPMIN-0.01 <= SEG[j]["st"]-pe <= GAPMAX+0.01]
+            if not cand: break
+            sc=SEG[cand[0]]["sec"]
+            lo,hi={"high":(2.0,3.0),"build":(2.0,3.0),"mid":(2.0,4.0)}.get(sc,(3.0,5.0))
+            T=pe+hr.uniform(lo,hi)
+            dj=[j for j in cand if SEG[j]["drop"]]
+            j=dj[0] if dj else min(cand,key=lambda j:abs(SEG[j]["st"]-T))
+            SEG[j]["hook"]="burst"; n_burst+=1
+            pe=SEG[j]["st"]+SEG[j]["ln"]
+        # hard check: from the opener to the song's last 5 s, no dance stretch is longer than 5 s
+        hk=[]
+        for s in SEG:                                  # hook stretches (the opener's clips count as one)
+            if s["hook"]:
+                if hk and abs(hk[-1][1]-s["st"])<0.01: hk[-1]=(hk[-1][0],s["st"]+s["ln"])
+                else: hk.append((s["st"],s["st"]+s["ln"]))
+        gaps=[b0-a1 for (a0,a1),(b0,b1) in zip(hk,hk[1:])]
+        assert all(g<=GAPMAX+0.05 for g in gaps) and SDUR-hk[-1][1]<=GAPMAX+3.05, \
+            f"hook rule broken: a dance stretch is {max(gaps+[0]):.1f}s (max {GAPMAX}s)"
+        HGAPS=(min(gaps),max(gaps)) if gaps else (0,0)
 
     # =====================================================================================
     # TREATMENT — slow motion where the music breathes; beat effects only if this video's
@@ -417,7 +454,7 @@ def main():
         s["spd"]=(s1,round(T1,3),s2)
         s["src"]=round(T1*s1+(s["ln"]-T1)*s2,3)             # seconds of source footage this clip eats
         s["punch"]=[]
-        if "zoom" in FX and s["sec"] in ("high","build") and inner and rng.random()<ST["zoom_rate"]:
+        if "zoom" in FX and not s["hook"] and s["sec"] in ("high","build") and inner and rng.random()<ST["zoom_rate"]:
             s["punch"]=[max(inner,key=lambda x:acc[x[0]])[1]]
         s["flash"]=False
         if "flash" in FX and s["drop"] and flashes<ST["flash_max"]: s["flash"]=True; flashes+=1
@@ -469,6 +506,23 @@ def main():
             if x<=g1-g0: return g0+x
             x-=g1-g0
         return gaps[-1][0]
+    def shot_ip(c, src, tol, lottery=False):
+        """start of a WHOLE SHOT of hook video c that is src..src+tol s long: the clip runs from the shot's
+        first frame and ends inside the same shot. Fresh shots only (lottery=True: shots used in older videos,
+        never in this one, never blocked, never the same cut, least used first)."""
+        eg=c.get("edge",EDGE); rs=used.get(os.path.basename(c["path"]),[]); out=[]
+        for x,y in c.get("shots",[]):
+            st0=x+0.04
+            if st0<eg or y>c["dur"]-eg or not (src+0.06 <= y-x <= src+0.06+tol): continue
+            hits=[r for r in rs if st0-PAD<r[1] and r[0]<y+PAD]
+            if not lottery:
+                if hits: continue
+                out.append((1.0,st0))
+            else:
+                if any(r[3]==NR or r[3]==-1 for r in hits) or any(abs(st0-r[0])<0.5 for r in hits): continue
+                out.append((1.0/(1+len(hits))**2,st0))
+        if not out: return None
+        return random.choices([o[1] for o in out],[o[0] for o in out])[0]
     # LOTTERY REUSE (user, 2026-12-06): only when NO unused footage is left anywhere.
     # Draw a random moment from the whole pool like a lottery ticket; footage used fewer
     # times has a much bigger chance. A drawn moment is rejected if it: was already used
@@ -515,18 +569,23 @@ def main():
         st,need=s["st"],s["src"]+0.15
         if s["hook"]:
             cand=None; ip=None
-            for _ in range(len(hq)):
-                c=hq.pop(0); hq.append(c)
-                if c is last_h and len(hq)>1: continue
-                p=free_ip(c,need)
-                if p is not None: cand,ip=c,p; break
-            if cand is None and last_h is not None:
-                p=free_ip(last_h,need)
-                if p is not None: cand,ip=last_h,p
-            if cand is None:                 # hook folder has no fresh footage left -> lottery inside it
-                cand,ip=lottery_ip(st,need,last_h,hclips); reused+=1; h_reused+=1
+            for tol in (0.45, 0.9, 1.6):       # a shot just as long as this beat slot (whole scene, tiny tail loss)
+                for _ in range(len(hq)):
+                    c=hq.pop(0); hq.append(c)
+                    if c is last_h and len(hq)>1: continue
+                    p=shot_ip(c,s["src"],tol)
+                    if p is not None: cand,ip=c,p; break
+                if cand is not None: break
+            if cand is None:                 # no fresh whole shot left -> lottery among older shots (hook folder only)
+                for tol in (0.45, 0.9, 1.6):
+                    for c in sorted(hclips,key=lambda c:random.random()):
+                        if c is last_h: continue
+                        p=shot_ip(c,s["src"],tol,lottery=True)
+                        if p is not None: cand,ip=c,p; break
+                    if cand is not None: break
+                reused+=1; h_reused+=1
                 if cand is None:
-                    sys.exit(f"STOP at {st:.1f}s: hook clips folder too small even for lottery reuse. Add more hook videos.")
+                    sys.exit(f"STOP at {st:.1f}s: hook clips folder has no whole shot of {s['src']:.2f}s left. Add more hook videos.")
             last_h=cand; ip=round(ip,3)
             bn=os.path.basename(cand["path"])
             used.setdefault(bn,[]).append((ip,ip+need,st,NR))
@@ -572,8 +631,7 @@ def main():
         hs=[s for s,_,_ in assigned if s["hook"]]; hsec=sum(s["src"]+0.15 for s in hs)
         hsrc=len({os.path.basename(c["path"]) for s,c,_ in assigned if s["hook"]})
         hleft=_left(hclips)
-        print(f"hook clips: opener {HE:.2f}s ({sum(1 for s in hs if s['hook']=='open')} clip(s)) + {n_burst} bursts "
-              f"({sum(1 for s in hs if s['hook']=='burst')} clips) | {hsec:.0f}s of hook footage from {hsrc} hook video(s) | "
+        print(f"hook clips: opener {HE:.2f}s ({sum(1 for s in hs if s['hook']=='open')} clip(s)) + {n_burst} hook clips, one after every 2-5 s of dance (gaps {HGAPS[0]:.1f}-{HGAPS[1]:.1f}s) | {hsec:.0f}s of hook footage from {hsrc} hook video(s) | "
               f"{h_reused} lottery | hook footage left ~{max(0,hleft)/60:.1f} min (~{int(max(0,hleft)/max(1.0,hsec))} more videos)")
     json.dump({"style":ST,"clips":[{"t":round(s["st"],3),"len":round(s["ln"],3),"frames":s["nf"],"sec":s["sec"],
                "speed":s["spd"],"punch":s["punch"],"flash":s["flash"],"src":c["rel"],"in":ip,"src_len":s["src"],
@@ -594,6 +652,13 @@ def main():
     # Per-clip filter chain. Order: remove bottom text -> speed (slow-mo / ramp) -> 30fps ->
     # mild sharpen -> 4K (with zoom punch if any) -> [drop flash] -> DJ SXS. NO colour change.
     def clip_vf(s):
+        # HOOK clips (user, 2026-12-13): clean footage with no text -> used AS IS:
+        # no bottom crop, no sharpen, no zoom; only real speed, 30 fps and the 4K scale.
+        if s["hook"]:
+            f=[f"fps={FPS}",f"scale={W}:{H}:flags=lanczos","setsar=1,format=yuv420p"]
+            if s["flash"]: f.append("fade=t=in:st=0:d=0.1:c=white")
+            f+=[draw,"tpad=stop_mode=clone:stop=15"]
+            return ",".join(f)
         f=["crop=floor(iw*0.88/2)*2:floor(ih*0.88/2)*2:floor(iw*0.06/2)*2:0"]
         s1,T1,s2=s["spd"]
         if T1>0:

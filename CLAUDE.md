@@ -35,7 +35,9 @@ Talk to the user in Bengali (they write Bengali/Banglish), unless the user write
    - the `<Channel>` text.
 7. **Hook clips**: the folder `channel_downloads/hook clips` holds hot, eye-catching videos. The editor finds and uses it automatically.
    - The video opens with hook clips for **3–4 s, never more**. The opener ends on a beat and has 1–2 cuts, each ≤3 s.
-   - Then a burst of **1–3 hook clips** is cut in **every 10–15 s**. A burst starts on a drop if one falls in that window.
+   - Then the WHOLE song alternates: **2–5 s of dance footage, then ONE hot hook clip, then 2–5 s of dance again**, so viewers watch to the end for the next hook (average view duration). The gap follows the music (drop/build 2–3 s, mid 2–4 s, calm 3–5 s), and a hook lands on a drop when one is in range. The editor stops if any dance stretch is longer than 5 s.
+   - **Every hook clip is ONE WHOLE SHOT** of its hook video (like CapCut auto-cut): it starts on the shot's first frame and ends inside the same shot, never mid-scene and never across a scene cut. Scene cuts are detected once and cached in `tools/hook_scenes.json`. The editor picks a shot as long as the beat slot.
+   - Hook clips are used **as is**: no bottom crop, no zoom, no sharpen (they are clean, no text); only real speed, 30 fps and the 4K scale. A hook video with burned-in text → `"use": "none"` or `avoid` in `hook_ranges.json`.
    - Hook clips play at real speed. Rules 1–3 apply to them too: never reused (history), with lottery reuse only inside the hook folder.
    - Least-used hook videos come first, and the same hook video is never used twice in a row.
    - Only 16:9 hook videos are used. Others are skipped with a message (no stretching). If they get skipped, tell the user.
