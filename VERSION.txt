@@ -1,2 +1,2 @@
-2026.12.13-160432
-changed: editor.py
+2026.12.14-144247
+changed: CLAUDE.md, editor.py

@@ -188,7 +188,7 @@ def main():
         for c in hclips:
             b_ = [0.0] + HSC[os.path.basename(c["path"])]["cuts"] + [c["dur"]]
             c["shots"] = [(x, y) for x, y in zip(b_, b_[1:]) if y - x >= 0.8]
-        if hclips: print(f"hook clips: {len(hclips)} video(s) in '{os.path.basename(hdir)}' (indoor/hot parts only) -> 3-4 s opener + a hook clip after every 2-5 s of dance")
+        if hclips: print(f"hook clips: {len(hclips)} video(s) in '{os.path.basename(hdir)}' (indoor/hot parts only) -> first hook after 2-4 s of dance, then one after every 2-5 s of dance")
 
     # HOOK pool: for the first --hook-secs seconds, pull clips only from sources
     # listed in hook.txt (women-forward / high-energy openers). Same matching as
@@ -335,11 +335,11 @@ def main():
     print("style: "+json.dumps(ST,ensure_ascii=False))
 
     # =====================================================================================
-    # CUT PLAN — GOLDEN RULE (user, 2026-12-06): NO CLIP LONGER THAN 3 SECONDS. EVER.
+    # CUT PLAN — GOLDEN RULE (user, 2026-12-06; raised to 4 s on 2026-12-14): NO CLIP LONGER THAN 4 SECONDS. EVER.
     # Cuts land on beats chosen by the section the music is in; always cut ON a drop.
     # Boundaries are snapped to the 30fps frame grid so the edit never drifts off the beat.
     # =====================================================================================
-    MAXC=3.0; MINC=0.9
+    MAXC=4.0; MINC=0.9
     pat_i={"high":0,"mid":0,"calm":0}
     def want_beats(s, bi):
         if s=="build":
@@ -351,14 +351,7 @@ def main():
         pat={"high":ST["hi"],"mid":ST["mid"],"calm":ST["calm"]}[s]
         v=pat[pat_i[s]%len(pat)]; pat_i[s]+=1; return v
     cuts=[0.0]; k=0; ct=0.0
-    HE=0.0                                   # end of the hook-clip opener (3-4 s, on a beat)
-    if hclips and SDUR > 20:
-        hb=[i for i in range(nb) if 3.0<=beats[i]<=4.0]
-        HE=beats[max(hb,key=lambda i:acc[i])] if hb else 3.5
-        if HE>MAXC:                          # 2 opener clips, split on the beat nearest the middle
-            mb=[beats[i] for i in range(nb) if MINC<=beats[i]<=HE-MINC]
-            cuts.append(min(mb,key=lambda b:abs(b-HE/2)) if mb else HE/2)
-        cuts.append(HE); ct=HE
+    HE=0.0                                   # no hook opener any more (user rule 2026-12-14): the video opens on dance
     while SDUR-ct>0.05:
         rem=SDUR-ct
         if rem<=MAXC: break
@@ -394,47 +387,61 @@ def main():
     while TOTF-F[-1]>MAXF: F.append(F[-1]+min(MAXF,(TOTF-F[-1])//2))
     F.append(TOTF)
     beat_set=[(i,b) for i,b in enumerate(beats)]
-    SEG=[]
-    for i in range(len(F)-1):
-        st=F[i]/FPS; nf=F[i+1]-F[i]; ln=nf/FPS
-        SEG.append(dict(st=st,nf=nf,ln=ln,sec=sec_at(st),
-                        drop=any(abs(st-d)<1.5/FPS for d in drops),
-                        predrop=any(abs(st+ln-d)<1.5/FPS for d in drops),
-                        inner=[(bi,b-st) for bi,b in beat_set if st+0.25<b<st+ln-0.2]))
-    assert all(s["nf"]<=MAXF and s["ln"]<=MAXC+1e-6 for s in SEG), "golden rule broken: a clip is longer than 3s"
-    # HOOK-CLIP slots (user rule 2026-12-13, final): the opener (0..HE, 3-4 s) is hook clips; after it,
-    # the WHOLE song alternates: 2-5 s of dance footage, then ONE hot hook clip (<=3 s, on the beat),
+    def _seg(f0,f1):
+        st=f0/FPS; nf=f1-f0; ln=nf/FPS
+        return dict(st=st,nf=nf,ln=ln,sec=sec_at(st),
+                    drop=any(abs(st-d)<1.5/FPS for d in drops),
+                    predrop=any(abs(st+ln-d)<1.5/FPS for d in drops),
+                    inner=[(bi,b-st) for bi,b in beat_set if st+0.25<b<st+ln-0.2],hook="")
+    SEG=[_seg(F[i],F[i+1]) for i in range(len(F)-1)]
+    assert all(s["nf"]<=MAXF and s["ln"]<=MAXC+1e-6 for s in SEG), f"golden rule broken: a clip is longer than {MAXC:.0f}s"
+    # HOOK-CLIP slots (user rules 2026-12-13/14): the video OPENS ON DANCE (never a hook at 0 s); the first
+    # hook clip comes after 2-4 s (1-2 dance clips). Then the WHOLE song alternates: 2-5 s of dance
+    # footage, then ONE hot hook clip (<=4 s, on the beat),
     # then 2-5 s of dance again ... so viewers keep watching for the next hook (average view duration).
     # The dance gap follows the music: drop/high/build -> 2-3 s, mid -> 2-4 s, calm -> 3-5 s.
     # A hook clip lands ON a drop when a drop falls in the allowed gap. Hard limits are asserted below.
     for s in SEG: s["hook"]=""
-    n_burst=0; GAPMIN=2.0; GAPMAX=5.0
-    if hclips and HE:
-        for s in SEG:
-            if s["st"] < HE-0.01: s["hook"]="open"
+    n_burst=0; GAPMIN=2.0; GAPMAX=5.0; FIRST=(2.0,4.0); HFIRST=0.0
+    if hclips and SDUR > 20:
         hr=random.Random(h ^ (NR*104729+17))
-        L=len(SEG)-1                                   # the very last clip is dance
-        pe=HE                                          # end of the previous hook clip
+        pe=0.0                                         # end of the previous hook clip (0 = song start)
         while True:
-            cand=[j for j in range(L) if not SEG[j]["hook"] and GAPMIN-0.01 <= SEG[j]["st"]-pe <= GAPMAX+0.01]
+            L=len(SEG)-1                               # the very last clip is dance
+            g0,g1=(FIRST if pe==0.0 else (GAPMIN,GAPMAX))
+            cand=[j for j in range(1 if pe==0.0 else 0,L) if not SEG[j]["hook"] and g0-0.01 <= SEG[j]["st"]-pe <= g1+0.01]
+            if not cand and pe+g1+MINC < SDUR-1.0:
+                # no clip starts 2-5 s after the hook (4 s clips can jump over the window):
+                # split the dance clip that spans it, on the beat nearest the middle of the window
+                sp=next((j for j,x in enumerate(SEG) if x["st"] < pe+g0 and x["st"]+x["ln"] > pe+g1), None)
+                if sp is not None:
+                    x=SEG[sp]; a0=max(pe+g0, x["st"]+MINC); a1=min(pe+g1, x["st"]+x["ln"]-MINC)
+                    if a1 > a0:
+                        mid=pe+(g0+g1)/2; bb=[b for b in beats if a0<=b<=a1]
+                        t=min(bb,key=lambda b:abs(b-mid)) if bb else (a0+a1)/2
+                        f0=int(round(x["st"]*FPS)); f1=f0+x["nf"]; fm=int(round(t*FPS))
+                        if f0 < fm < f1:
+                            SEG[sp:sp+1]=[_seg(f0,fm),_seg(fm,f1)]; continue
             if not cand: break
             sc=SEG[cand[0]]["sec"]
-            lo,hi={"high":(2.0,3.0),"build":(2.0,3.0),"mid":(2.0,4.0)}.get(sc,(3.0,5.0))
+            lo,hi=(2.0,3.5) if pe==0.0 else {"high":(2.0,3.0),"build":(2.0,3.0),"mid":(2.0,4.0)}.get(sc,(3.0,5.0))
             T=pe+hr.uniform(lo,hi)
             dj=[j for j in cand if SEG[j]["drop"]]
             j=dj[0] if dj else min(cand,key=lambda j:abs(SEG[j]["st"]-T))
             SEG[j]["hook"]="burst"; n_burst+=1
             pe=SEG[j]["st"]+SEG[j]["ln"]
-        # hard check: from the opener to the song's last 5 s, no dance stretch is longer than 5 s
+        # hard check: first hook at 2-4 s (never at 0), then no dance stretch longer than 5 s
         hk=[]
-        for s in SEG:                                  # hook stretches (the opener's clips count as one)
+        for s in SEG:                                  # hook stretches
             if s["hook"]:
                 if hk and abs(hk[-1][1]-s["st"])<0.01: hk[-1]=(hk[-1][0],s["st"]+s["ln"])
                 else: hk.append((s["st"],s["st"]+s["ln"]))
         gaps=[b0-a1 for (a0,a1),(b0,b1) in zip(hk,hk[1:])]
         assert all(g<=GAPMAX+0.05 for g in gaps) and SDUR-hk[-1][1]<=GAPMAX+3.05, \
             f"hook rule broken: a dance stretch is {max(gaps+[0]):.1f}s (max {GAPMAX}s)"
-        HGAPS=(min(gaps),max(gaps)) if gaps else (0,0)
+        HGAPS=(min(gaps),max(gaps)) if gaps else (0,0); HFIRST=hk[0][0]
+        assert SEG[0]["hook"]=="" and FIRST[0]-0.05 <= HFIRST <= FIRST[1]+0.05, \
+            f"hook rule broken: the first hook clip starts at {HFIRST:.2f}s (must be 2-4 s, after 1-2 dance clips)"
 
     # =====================================================================================
     # TREATMENT — slow motion where the music breathes; beat effects only if this video's
@@ -620,7 +627,7 @@ def main():
         this_render.setdefault(bn,[]).append((ip,round(ip+need,3),round(st,2)))
         assigned.append((s,cand,ip))
     mx=max(s["ln"] for s,_,_ in assigned)
-    print(f"clips: {len(assigned)} | longest {mx:.2f}s (max 3.00) | sources: {len(this_render)} | {len(assigned)-reused} fresh, {reused} lottery-reused")
+    print(f"clips: {len(assigned)} | longest {mx:.2f}s (max {MAXC:.2f}) | sources: {len(this_render)} | {len(assigned)-reused} fresh, {reused} lottery-reused")
     print(f"edit: {n_slow} slow-motion | {n_ramp} speed-ramps | {n_punch} zoom-punches | {n_flash} drop-flashes")
     def _left(ms):
         dur={os.path.basename(m["path"]):m["dur"] for m in ms}
@@ -632,7 +639,7 @@ def main():
         hs=[s for s,_,_ in assigned if s["hook"]]; hsec=sum(s["src"]+0.15 for s in hs)
         hsrc=len({os.path.basename(c["path"]) for s,c,_ in assigned if s["hook"]})
         hleft=_left(hclips)
-        print(f"hook clips: opener {HE:.2f}s ({sum(1 for s in hs if s['hook']=='open')} clip(s)) + {n_burst} hook clips, one after every 2-5 s of dance (gaps {HGAPS[0]:.1f}-{HGAPS[1]:.1f}s) | {hsec:.0f}s of hook footage from {hsrc} hook video(s) | "
+        print(f"hook clips: video opens on dance, first hook at {HFIRST:.2f}s ({sum(1 for s,_,_ in assigned if s['st']<HFIRST-0.01)} dance clip(s) first) + {n_burst} hook clips, one after every 2-5 s of dance (gaps {HGAPS[0]:.1f}-{HGAPS[1]:.1f}s) | {hsec:.0f}s of hook footage from {hsrc} hook video(s) | "
               f"{h_reused} lottery | hook footage left ~{max(0,hleft)/60:.1f} min (~{int(max(0,hleft)/max(1.0,hsec))} more videos)")
     json.dump({"style":ST,"clips":[{"t":round(s["st"],3),"len":round(s["ln"],3),"frames":s["nf"],"sec":s["sec"],
                "speed":s["spd"],"punch":s["punch"],"flash":s["flash"],"src":c["rel"],"in":ip,"src_len":s["src"],

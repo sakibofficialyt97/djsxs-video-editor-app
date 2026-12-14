@@ -9,7 +9,7 @@ Talk to the user in Bengali (they write Bengali/Banglish), unless the user write
 - Below, `<Channel>` means this name.
 
 ## Master rules (never break)
-1. No clip longer than **3 seconds**, ever (1–3 s, on the beat).
+1. No clip longer than **4 seconds**, ever (about 1–4 s, on the beat). The user raised it from 3 s to 4 s on 2026-12-14.
 2. Footage used in any earlier video is **never reused**.
    - `tools/clip_history.json` is the permanent memory.
    - Never delete, trim or hand-edit it.
@@ -36,14 +36,14 @@ Talk to the user in Bengali (they write Bengali/Banglish), unless the user write
    - scene cuts, preqc and hook_review frames also use GPU decode;
    - never start many CPU ffmpeg jobs; never pass `--cpu` unless the user asks.
 7. **Hook clips**: the folder `channel_downloads/hook clips` holds hot, eye-catching videos. The editor finds and uses it automatically.
-   - The video opens with hook clips for **3–4 s, never more**. The opener ends on a beat and has 1–2 cuts, each ≤3 s.
+   - The video **opens on dance footage, never on a hook clip at 0 s** (user rule 2026-12-14). The first hook clip comes after 2–4 s, after 1–2 dance clips.
    - Then the WHOLE song alternates: **2–5 s of dance footage, then ONE hot hook clip, then 2–5 s of dance again**, so viewers watch to the end for the next hook (average view duration). The gap follows the music (drop/build 2–3 s, mid 2–4 s, calm 3–5 s), and a hook lands on a drop when one is in range. The editor stops if any dance stretch is longer than 5 s.
    - **Every hook clip is ONE WHOLE SHOT** of its hook video (like CapCut auto-cut): it starts on the shot's first frame and ends inside the same shot, never mid-scene and never across a scene cut. Scene cuts are detected once and cached in `tools/hook_scenes.json`. The editor picks a shot as long as the beat slot.
    - Hook clips are used **as is**: no bottom crop, no zoom, no sharpen (they are clean, no text); only real speed, 30 fps and the 4K scale. A hook video with burned-in text → `"use": "none"` or `avoid` in `hook_ranges.json`.
    - Hook clips play at real speed. Rules 1–3 apply to them too: never reused (history), with lottery reuse only inside the hook folder.
    - Least-used hook videos come first, and the same hook video is never used twice in a row.
    - Only 16:9 hook videos are used. Others are skipped with a message (no stretching). If they get skipped, tell the user.
-   - When the hook folder has videos, it replaces the old `hook.txt` opener.
+   - When the hook folder has videos, the old `hook.txt` opener is not used.
    - **Only HOT, INDOOR moments** (user rule 2026-12-13): in-room scenes, smoky or moody interiors, dancing, posing, couples inside. **Never outdoor footage** (streets, cars, pools, beach, garden, sky).
      - `tools/hook_ranges.json` says which parts of each hook video may be used: `"use": "all" | "none" | [[t0,t1]]` plus `"avoid": [[t0,t1]]`. Never delete it.
      - The editor SKIPS hook videos not in that file. New hook videos: run `python tools/hook_review.py overview`, look at `output/_hookreview/overview_*.jpg` (16 frames per video), and write each video's entry (outdoor frames → `avoid`; frame k sits at duration×(k+0.5)/16).
@@ -86,7 +86,7 @@ Talk to the user in Bengali (they write Bengali/Banglish), unless the user write
      - no unrelated artists in the tags;
      - only modifiers that are true for this video.
 6. **Final check** (automatic, seconds only): ffprobe shows 3840x2160, 30 fps, frame count = round(song duration × 30), and audio present.
-7. **Report in Bengali:** file, clip count, longest clip, effects, fresh vs reused, footage left, and the hook-clip line (opener, bursts, hook footage left).
+7. **Report in Bengali:** file, clip count, longest clip, effects, fresh vs reused, footage left, and the hook-clip line (first hook time, hook clips, gaps, hook footage left).
    - If the user has already uploaded a video, never re-render it or undo its history entry.
 
 Never download songs or source videos yourself; the user provides them.
