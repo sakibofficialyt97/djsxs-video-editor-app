@@ -59,6 +59,15 @@ Never: other artists/songs not in the video, "official", "vevo", competitor chan
 
 **Category**: Music. **Language**: English.
 
+**Competitor-title scan + no repeated descriptions** (user rule 2026-12-15)
+1. Before writing titles, run ~10 free `search()` queries (from `tools/seo_research.py`) for this song's
+   remixes and for its genre/era ("<song> remix 2026", "<artist> remix", "oldies remix 2026" …).
+2. Model each title on a structure that is winning there (song-first, `ARTIST - SONG | X Remix 2026 |
+   Best <genre> Remix`, `<song> but …` meme hook, era/nostalgia hook), with NEW wording, and list
+   those winning titles at the top of the metadata file.
+3. Every description gets its own layout, opening line, sections and question: never the previous
+   video's skeleton with new words filled in.
+
 ## 3. Checklist before handing the metadata to the user
 - [ ] research JSON exists in `output/_seo/`
 - [ ] every modifier in the title is true for the video

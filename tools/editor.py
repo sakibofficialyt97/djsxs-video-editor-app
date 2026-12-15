@@ -755,7 +755,7 @@ def main():
     subprocess.run(["ffmpeg","-y","-hide_banner","-loglevel","error","-i",silent,"-i",a.song,
         "-map","0:v:0","-map","1:a:0","-t",f"{vlen}"]+bsf+[
         "-af",f"afade=t=out:st={max(0,vlen-2.5):.2f}:d=2.5",
-        "-c:v","copy","-c:a","aac","-b:a","256k","-shortest",final],check=True)
+        "-c:v","copy","-c:a","aac","-b:a","256k",final],check=True)   # no -shortest: it cut the last 3 frames (2026-12-15); -t vlen already ends both streams
     _save_history()   # only a finished video burns its footage
     print("DONE:", final, "| clips:", len(assigned), f"| {W}x{H} {FPS}fps")
 
