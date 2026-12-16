@@ -83,7 +83,11 @@ Never: other artists/songs not in the video, "official", "vevo", competitor chan
    progressive house remix 2026 47K, festival remix 43K, remix 2026 40K, oldies remix 32K.
    Weak: eurodance (19K), melodic progressive house (13K), nu disco (10K), night drive mix (15K),
    classic remix (6K). Re-measure each time; these change.
-5. Never "DJ Vegas" (removed channel) or another real remixer's name unless that remix really is theirs.
+5. **Top 1-2 keywords in EVERY title** (user rule 2026-12-16): the tool prints "TOP KEYWORDS" ranked by this
+   month's median views. Take the best 1-2 that are true for this video (era/genre ones only if true) and
+   put them word for word in ALL 3 titles (A, B, C). Measured on 2026-12-16: `4K` ~274K, `Club Mix 2026` /
+   `Club Remix 2026` / `Dance Remix` ~136K. Re-measure every song; the top changes.
+6. Never "DJ Vegas" (removed channel) or another real remixer's name unless that remix really is theirs.
 
 ## 3. Checklist before handing the metadata to the user
 - [ ] research JSON exists in `output/_seo/`

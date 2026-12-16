@@ -76,7 +76,7 @@ Talk to the user in Bengali (they write Bengali/Banglish), unless the user write
    - If it prints `STOP: N clips failed`, read the ERR lines and fix the cause before running again.
 5. **SEO metadata**, researched per song. NEVER a fill-in template; follow `docs/SEO_PLAYBOOK.md`.
    - Run `python tools/seo_research.py --artist "<Artist>" --song "<Song>"`. It is free, takes about 20 s, and can run during the render.
-   - Then `python tools/recent_keywords.py --artist "<Artist>" --song "<Song>"`: title keywords only if this month's videos with them get good views (user rule 2026-12-16).
+   - Then `python tools/recent_keywords.py --artist "<Artist>" --song "<Song>"`: title keywords only if this month's videos with them get good views (user rule 2026-12-16). Its top 1-2 keywords (true for this video) go word for word into all 3 titles.
    - From that report, write `output/METADATA_<Artist>_<Song>_<Channel>.txt` by hand:
      - 3 different titles (A recommended, B search-phrase first, C hook);
      - a song-specific description with the true BPM and the original year and album;
