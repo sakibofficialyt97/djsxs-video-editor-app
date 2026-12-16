@@ -68,6 +68,21 @@ Never: other artists/songs not in the video, "official", "vevo", competitor chan
 3. Every description gets its own layout, opening line, sections and question: never the previous
    video's skeleton with new words filled in.
 
+**Keywords only if they get views NOW** (user rule 2026-12-16)
+1. Run `python tools/recent_keywords.py --artist "<Artist>" --song "<Song>"` (free, ~1 min).
+   It searches every autocomplete phrase and genre/era modifier with the filter "uploaded this month".
+2. Put a keyword in the title only if recent videos with it get good views (median of this month's
+   uploads in the thousands or more, or a clear winner). Drop the ones whose recent videos sit near zero.
+3. Copy the FORMAT and LENGTH of the top recent competitor titles it prints (most winners are
+   45-70 characters: `Artist – Song | Genre Remix 2026`, `Artist – Song (X Remix 2026)`,
+   `Artist – Song | 2026 Remix | Genre`), with new wording, and only modifiers true for this video.
+4. Measured 2026-12-16 (this month's median views): dance remix 142K, house remix 2026 141K,
+   club mix 2026 100K, 90s remix 86K, 80s hit remix 73K, edm remix 2026 65K, deep house remix 2026 54K,
+   progressive house remix 2026 47K, festival remix 43K, remix 2026 40K, oldies remix 32K.
+   Weak: eurodance (19K), melodic progressive house (13K), nu disco (10K), night drive mix (15K),
+   classic remix (6K). Re-measure each time; these change.
+5. Never "DJ Vegas" (removed channel) or another real remixer's name unless that remix really is theirs.
+
 ## 3. Checklist before handing the metadata to the user
 - [ ] research JSON exists in `output/_seo/`
 - [ ] every modifier in the title is true for the video

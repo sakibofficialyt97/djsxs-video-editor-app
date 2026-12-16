@@ -1,2 +1,2 @@
-2026.12.16-104030
-changed: CLAUDE.md, editor.py
+2026.12.16-111611
+changed: CLAUDE.md, SEO_PLAYBOOK.md
