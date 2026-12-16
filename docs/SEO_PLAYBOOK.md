@@ -71,7 +71,9 @@ Never: other artists/songs not in the video, "official", "vevo", competitor chan
 **Keywords only if they get views NOW** (user rule 2026-12-16)
 1. Run `python tools/recent_keywords.py --artist "<Artist>" --song "<Song>"` (free, ~1 min).
    It searches every autocomplete phrase and genre/era modifier with the filter "uploaded this month".
-2. Put a keyword in the title only if recent videos with it get good views (median of this month's
+2. Use the winning keyword phrase WORD FOR WORD in the title (e.g. `| Club Mix 2026`, `| 80s Hit Remix 2026`),
+   never reworded, split up or merged ("4K Club Mix", "80s Club Dance Mix" are wrong; user rule 2026-12-16).
+   Put a keyword in the title only if recent videos with it get good views (median of this month's
    uploads in the thousands or more, or a clear winner). Drop the ones whose recent videos sit near zero.
 3. Copy the FORMAT and LENGTH of the top recent competitor titles it prints (most winners are
    45-70 characters: `Artist – Song | Genre Remix 2026`, `Artist – Song (X Remix 2026)`,
