@@ -35,7 +35,8 @@ Talk to the user in Bengali (they write Bengali/Banglish), unless the user write
    - the render uses NVDEC decode, `scale_cuda`, `overlay_cuda` for the text, and NVENC; there is no CPU fallback;
    - scene cuts, preqc and hook_review frames also use GPU decode;
    - never start many CPU ffmpeg jobs; never pass `--cpu` unless the user asks.
-7. **Hook clips**: the folder `channel_downloads/hook clips` holds hot, eye-catching videos. The editor finds and uses it automatically.
+7. **Hook clips: OFF since 2026-12-16 (user rule).** Videos are made the old way: dance footage only, with the `hook.txt` opener (`--hook-secs 8`). Never pass `--hook-clips` and skip `hook_review.py` unless the user turns the system back on. The rest of rule 7 applies only then.
+   - (When on) the folder `channel_downloads/hook clips` holds hot, eye-catching videos; `--hook-clips` makes the editor use it.
    - The video **opens on dance footage, never on a hook clip at 0 s** (user rule 2026-12-14). The first hook clip comes after 2–4 s, after 1–2 dance clips.
    - Then the WHOLE song alternates: **2–5 s of dance footage, then ONE hot hook clip, then 2–5 s of dance again**, so viewers watch to the end for the next hook (average view duration). The gap follows the music (drop/build 2–3 s, mid 2–4 s, calm 3–5 s), and a hook lands on a drop when one is in range. The editor stops if any dance stretch is longer than 5 s.
    - **Every hook clip is ONE WHOLE SHOT** of its hook video (like CapCut auto-cut): it starts on the shot's first frame and ends inside the same shot, never mid-scene and never across a scene cut. Scene cuts are detected once and cached in `tools/hook_scenes.json`. The editor picks a shot as long as the beat slot.
@@ -86,7 +87,7 @@ Talk to the user in Bengali (they write Bengali/Banglish), unless the user write
      - no unrelated artists in the tags;
      - only modifiers that are true for this video.
 6. **Final check** (automatic, seconds only): ffprobe shows 3840x2160, 30 fps, frame count = round(song duration × 30), and audio present.
-7. **Report in Bengali:** file, clip count, longest clip, effects, fresh vs reused, footage left, and the hook-clip line (first hook time, hook clips, gaps, hook footage left).
+7. **Report in Bengali:** file, clip count, longest clip, effects, fresh vs reused, footage left (no hook-clip line while hook clips are off).
    - If the user has already uploaded a video, never re-render it or undo its history entry.
 
 Never download songs or source videos yourself; the user provides them.

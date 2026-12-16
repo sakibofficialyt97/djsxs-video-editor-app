@@ -40,6 +40,9 @@ def main():
     ap.add_argument("--exclude", default="", help="comma-separated substrings; any source file whose name contains one is skipped")
     ap.add_argument("--hook-secs", dest="hook_secs", type=float, default=0.0,
                     help="open the video with this many seconds drawn ONLY from hook.txt sources (0=off)")
+    ap.add_argument("--hook-clips", dest="hook_clips", action="store_true",
+                    help="OFF by default (user rule 2026-12-16: no hook-clip system in the videos). Only with this flag "
+                         "are hot hook clips from the 'hook clips' folder cut in between the dance footage")
     ap.add_argument("--hook-dir", dest="hook_dir", default="",
                     help="folder of HOOK CLIPS (hot/eye-catching videos). Default: a sub-folder of --pool named "
                          "'hook clips' / 'hook_clips' / 'Hook Clip'... When it has videos: the video OPENS with 3-4 s of "
@@ -122,8 +125,10 @@ def main():
     # clips is cut in between the normal footage. Same golden rules: every clip <=3 s, a used
     # moment is never used again (clip_history.json), lottery reuse only when the hook folder
     # has no fresh footage left. Only real 16:9 videos are used (no stretching).
-    hdir = a.hook_dir
-    if not hdir:
+    # 2026-12-16 (user): the hook-clip system is OFF. Videos are made the old way again: dance footage
+    # only, with the hook.txt opener (--hook-secs). Hook clips come back only with --hook-clips.
+    hdir = a.hook_dir if a.hook_clips else ""
+    if a.hook_clips and not hdir:
         for d_ in sorted(glob.glob(os.path.join(a.pool, "*"))):
             if os.path.isdir(d_) and re.sub(r"[^a-z]", "", os.path.basename(d_).lower()) in ("hookclip", "hookclips"):
                 hdir = d_; break
